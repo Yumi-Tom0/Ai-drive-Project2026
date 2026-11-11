@@ -1,8 +1,9 @@
 import express, {Request, Response, NextFunction} from "express";
 import path from "path";
 import {pool} from "./db"; // db.tsで作成したNeonへの接続を利用する
-import { todoRouter } from "./src/apps/todo/todoRouter";
+import {todoRouter} from "./src/apps/todo/todoRouter";
 import {todoRouterV2} from "./src/apps/todo/v2/todoRouterV2";
+import {aiDemoGuard, aiRequestId} from "./src/apps/ai/aiMiddleware";
 
 const app = express(); // Expressアプリケーションを作成
 const port: number = 3000; // ローカルで使用するポート番号
@@ -37,6 +38,12 @@ app.use(express.urlencoded({extended: true})); // フォームから送信され
 app.use(express.static(path.join(process.cwd(), "public"))); // CSSや画像などの静的ファイルを公開する
 app.set("view engine", "ejs"); // テンプレートエンジンにEJSを設定
 app.set("views", path.join(process.cwd(), "views")); // EJSファイルを保存するフォルダーを指定
+
+// ------------------------------
+// AI機能用共通ミドルウェア
+// ------------------------------
+app.use("/api/ai", aiRequestId);
+app.use("/api/ai", aiDemoGuard);
 
 // ------------------------------
 // ルーティング
@@ -87,10 +94,10 @@ app.get("/todo-v2", (_req: Request, res: Response): void => {
 });
 
 // V1 API
-app.use('/api/v1/todos', todoRouter);
+app.use("/api/v1/todos", todoRouter);
 
 // V2 API
-app.use('/api/v2/todos', todoRouterV2);
+app.use("/api/v2/todos", todoRouterV2);
 
 // ------------------------------
 // サーバー起動
