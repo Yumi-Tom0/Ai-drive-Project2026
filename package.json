@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/Yumi-Tom0/Ai-drive-Project2026#readme",
   "dependencies": {
+    "@google/genai": "^3.5.0",
     "dotenv": "^18.0.6",
     "ejs": "^6.0.1",
     "express": "^5.2.1",
