@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>リアルタイムチャット</title>
+    <style>
+        :root {
+            --background: #f6f8fa;
+            --surface: #fff;
+            --text: #1f2328;
+            --muted: #59636e;
+            --border: #d0d7de;
+            --primary: #0969da;
+            --error-background: #ffebe9;
+            --error-border: #ff8182;
+            --error-text: #cf222e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px 16px;
+            background: var(--background);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            max-width: 860px;
+            margin: 0 auto;
+        }
+
+        header,
+        section {
+            margin-bottom: 20px;
+        }
+
+        .card {
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+        }
+
+        h1,
+        h2 {
+            margin-top: 0;
+        }
+
+        .subtitle,
+        .muted,
+        #connection-status {
+            color: var(--muted);
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .field {
+            flex: 1;
+            min-width: 0;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        input,
+        textarea,
+        button {
+            font: inherit;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--text);
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 6px;
+            background: var(--primary);
+            color: #fff;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        button:disabled {
+            background: #eaeef2;
+            color: #8c959f;
+            cursor: not-allowed;
+        }
+
+        .chat-toolbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+        }
+
+        #message-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 55vh;
+            min-height: 180px;
+            overflow-y: auto;
+            padding: 0;
+            list-style: none;
+        }
+
+        .message {
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+        }
+
+        .message-meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 4px;
+            color: var(--muted);
+            font-size: 0.85rem;
+        }
+
+        .message-username {
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        .message-text {
+            margin: 0;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .error,
+        .status {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 6px;
+        }
+
+        .error {
+            border: 1px solid var(--error-border);
+            background: var(--error-background);
+            color: var(--error-text);
+            font-weight: 600;
+        }
+
+        .status {
+            border: 1px dashed var(--border);
+            color: var(--muted);
+            text-align: center;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 600px) {
+            .form-row,
+            .chat-toolbar,
+            .message-meta {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .form-row button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <header>
+            <h1>リアルタイムチャット</h1>
+            <p class="subtitle">参加できる接続は最大5つです。再接続後は履歴を読み直します。</p>
+            <p><a href="/">トップへ戻る</a></p>
+            <p id="connection-status" role="status" aria-live="polite">サーバーに接続しています...</p>
+        </header>
+
+        <section id="join-section" class="card" aria-labelledby="join-title">
+            <h2 id="join-title">チャットに参加</h2>
+            <form id="join-form" class="form-row" novalidate>
+                <div class="field">
+                    <label for="username-input">ユーザー名（1〜30文字）</label>
+                    <input id="username-input" maxlength="60" autocomplete="nickname"
+                        aria-describedby="chat-error" required />
+                </div>
+                <button id="join-button" type="submit" disabled>参加する</button>
+            </form>
+        </section>
+
+        <section id="chat-section" class="card" aria-labelledby="chat-title" hidden>
+            <div class="chat-toolbar">
+                <h2 id="chat-title">メッセージ（最新20件）</h2>
+                <span id="presence" class="muted" aria-live="polite"></span>
+            </div>
+            <p id="history-loading" class="status" role="status" hidden>履歴を読み込んでいます...</p>
+            <p id="history-empty" class="status" hidden>まだ投稿はありません。</p>
+            <ol id="message-list" aria-live="polite"></ol>
+            <form id="message-form" novalidate>
+                <div class="field">
+                    <label for="message-input">コメント（1〜1,000文字）</label>
+                    <textarea id="message-input" rows="3" maxlength="2000"
+                        aria-describedby="chat-error" required disabled></textarea>
+                </div>
+                <div class="form-row">
+                    <span class="muted">投稿者: <strong id="active-username"></strong></span>
+                    <button id="send-button" type="submit" disabled>送信</button>
+                </div>
+            </form>
+        </section>
+
+        <div id="chat-error" class="error" role="alert" hidden></div>
+    </main>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/chat/app.js" defer></script>
+</body>
+
+</html>
