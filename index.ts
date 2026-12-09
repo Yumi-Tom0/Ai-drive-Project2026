@@ -1,10 +1,13 @@
 import express, {Request, Response, NextFunction} from "express";
+import {createServer} from "http";
 import path from "path";
+import {Server} from "socket.io";
 import {pool} from "./db"; // db.tsで作成したNeonへの接続を利用する
 import {todoRouter} from "./src/apps/todo/todoRouter";
 import {todoRouterV2} from "./src/apps/todo/v2/todoRouterV2";
 import { aiDemoGuard, aiRequestId } from "./src/apps/ai/aiMiddleware";
 import {aiRouter} from "./src/apps/ai/aiRouter";
+import {registerChatSocket} from "./src/apps/chat/chatSocket";
 
 const app = express(); // Expressアプリケーションを作成
 const port: number = 3000; // ローカルで使用するポート番号
@@ -69,6 +72,9 @@ app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
 });
 
 app.use(express.urlencoded({extended: true})); // フォームから送信されたデータを受け取れるようにする
+app.get("/chat", (_req: Request, res: Response): void => {
+  res.sendFile(path.join(process.cwd(), "public", "chat", "index.html"));
+});
 app.use(express.static(path.join(process.cwd(), "public"))); // CSSや画像などの静的ファイルを公開する
 app.set("view engine", "ejs"); // テンプレートエンジンにEJSを設定
 app.set("views", path.join(process.cwd(), "views")); // EJSファイルを保存するフォルダーを指定
@@ -136,6 +142,10 @@ app.use('/api/v2/todos', todoRouterV2);
 // サーバー起動
 // ------------------------------
 
-app.listen(port, (): void => {
+const httpServer = createServer(app);
+const io = new Server(httpServer);
+registerChatSocket(io);
+
+httpServer.listen(port, (): void => {
   console.log(`Server started: http://localhost:${port}`);
 });
