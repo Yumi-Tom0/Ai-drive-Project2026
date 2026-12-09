@@ -1,8 +1,12 @@
 import {Router, Request, Response, NextFunction} from "express";
 import {getAiHistory, postAiAsk} from "./aiController";
 import {AiError} from "./aiError";
+import {aiV2Router} from "./v2/aiV2Router";
 
 export const aiRouter = Router();
+
+// 会話機能 V2
+aiRouter.use("/v2", aiV2Router);
 
 // 質問送信 API
 aiRouter.post("/ask", postAiAsk);

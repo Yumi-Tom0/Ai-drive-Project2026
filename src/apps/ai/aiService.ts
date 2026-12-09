@@ -1,18 +1,22 @@
-import {GoogleGenAI} from "@google/genai";
+import {GoogleGenAI, type Content} from "@google/genai";
 import {AiError} from "./aiError";
 
 const EXTERNAL_TIMEOUT_MS = 30_000;
 const MAX_OUTPUT_TOKENS = 1024;
 const INITIAL_ATTEMPTS_ONLY = 1;
 
+export type ConversationTurnContext = {
+  prompt: string;
+  response: string;
+};
+
 /**
- * 質問テキストだけを受け取り、Gemini API から単発回答を生成して返す
- * - 過去履歴は送信しない
+ * Gemini API から回答を生成して返す
  * - 外部待機 30 秒 / 出力上限 1024 トークン
  * - SDK の再試行を初回 1 回に制限 (retryOptions: { attempts: 1 })
  * - 空回答は失敗として扱い、生例外を返さず安全な固定コードへ変換する
  */
-export const generateAnswer = async (prompt: string): Promise<string> => {
+const generateText = async (contents: string | Content[]): Promise<string> => {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const model = process.env.GEMINI_MODEL?.trim();
 
@@ -46,7 +50,7 @@ export const generateAnswer = async (prompt: string): Promise<string> => {
   try {
     const response = await ai.models.generateContent({
       model,
-      contents: prompt,
+      contents,
       config: {
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         abortSignal: controller.signal,
@@ -100,4 +104,30 @@ export const generateAnswer = async (prompt: string): Promise<string> => {
   } finally {
     clearTimeout(timeoutId);
   }
+};
+
+/**
+ * V1用: 質問だけを送り、過去の会話文脈は含めない
+ */
+export const generateAnswer = async (prompt: string): Promise<string> =>
+  generateText(prompt);
+
+/**
+ * V2用: 同じ会話の直近の往復と今回の質問を時系列で送る
+ */
+export const generateConversationAnswer = async (
+  previousTurns: ConversationTurnContext[],
+  prompt: string,
+): Promise<string> => {
+  const contents: Content[] = [];
+
+  for (const turn of previousTurns) {
+    contents.push(
+      {role: "user", parts: [{text: turn.prompt}]},
+      {role: "model", parts: [{text: turn.response}]},
+    );
+  }
+  contents.push({role: "user", parts: [{text: prompt}]});
+
+  return generateText(contents);
 };
