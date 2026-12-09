@@ -1,12 +1,47 @@
 import express, {Request, Response, NextFunction} from "express";
 import path from "path";
 import {pool} from "./db"; // db.tsで作成したNeonへの接続を利用する
-import { todoRouter } from "./src/apps/todo/todoRouter";
+import {todoRouter} from "./src/apps/todo/todoRouter";
 import {todoRouterV2} from "./src/apps/todo/v2/todoRouterV2";
+import { aiDemoGuard, aiRequestId } from "./src/apps/ai/aiMiddleware";
+import {aiRouter} from "./src/apps/ai/aiRouter";
 
 const app = express(); // Expressアプリケーションを作成
 const port: number = 3000; // ローカルで使用するポート番号
 type Product = {id: number; name: string; price: number};
+
+// ------------------------------
+// AI機能用共通ミドルウェア（16KiB制限・デモ停止制御）
+// ------------------------------
+app.use("/api/ai", aiRequestId);
+app.use("/api/ai", aiDemoGuard);
+app.use("/api/ai", express.json({ limit: "16kb" }));
+app.use("/api/ai", (err: any, _req: Request, res: Response, next: NextFunction) => {
+  if (err && err.type === "entity.too.large") {
+    res.status(400).json({
+      success: false,
+      status: "error",
+      code: "PAYLOAD_TOO_LARGE",
+      message: "リクエストサイズが上限（16KiB）を超えています",
+    });
+    return;
+  }
+  if (
+    err instanceof SyntaxError &&
+    "status" in err &&
+    err.status === 400 &&
+    "body" in err
+  ) {
+    res.status(400).json({
+      success: false,
+      status: "error",
+      code: "BAD_REQUEST",
+      message: "不正なJSONフォーマットです",
+    });
+    return;
+  }
+  next(err);
+});
 
 // ------------------------------
 // Expressの基本設定
@@ -37,6 +72,11 @@ app.use(express.urlencoded({extended: true})); // フォームから送信され
 app.use(express.static(path.join(process.cwd(), "public"))); // CSSや画像などの静的ファイルを公開する
 app.set("view engine", "ejs"); // テンプレートエンジンにEJSを設定
 app.set("views", path.join(process.cwd(), "views")); // EJSファイルを保存するフォルダーを指定
+
+// ------------------------------
+// AI機能用ルーティング
+// ------------------------------
+app.use("/api/ai", aiRouter);
 
 // ------------------------------
 // ルーティング
