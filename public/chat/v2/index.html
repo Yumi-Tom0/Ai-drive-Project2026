@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>パスワード付きチャットルーム V2</title>
+    <style>
+        :root {
+            --background: #f6f8fa;
+            --surface: #fff;
+            --text: #1f2328;
+            --muted: #59636e;
+            --border: #d0d7de;
+            --primary: #0969da;
+            --error-background: #ffebe9;
+            --error-border: #ff8182;
+            --error-text: #cf222e;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px 16px;
+            background: var(--background);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic", sans-serif;
+            line-height: 1.6;
+        }
+        main { max-width: 1000px; margin: 0 auto; }
+        header, section { margin-bottom: 20px; }
+        .card {
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+        }
+        .muted, #connection-status { color: var(--muted); }
+        .form-grid { display: grid; grid-template-columns: 2fr 2fr 1fr auto; gap: 12px; align-items: end; }
+        .field { min-width: 0; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; }
+        input, select, textarea, button { font: inherit; }
+        input, select, textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--text);
+        }
+        textarea { resize: vertical; }
+        button {
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 6px;
+            background: var(--primary);
+            color: #fff;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        button:disabled { background: #eaeef2; color: #8c959f; cursor: not-allowed; }
+        .room-list { display: grid; gap: 12px; }
+        .room-card {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) auto;
+            gap: 12px;
+            align-items: center;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+        .room-card h3 { margin: 0; }
+        .room-meta { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+        .chat-toolbar { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+        #message-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 55vh;
+            min-height: 160px;
+            overflow-y: auto;
+            padding: 0;
+            list-style: none;
+        }
+        .message { padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; }
+        .message-meta { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .85rem; }
+        .message-username { color: var(--text); font-weight: 700; }
+        .message-text { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .error, .status { margin-top: 12px; padding: 12px; border-radius: 6px; }
+        .error { border: 1px solid var(--error-border); background: var(--error-background); color: var(--error-text); font-weight: 600; }
+        .status { border: 1px dashed var(--border); color: var(--muted); text-align: center; }
+        .message-form { display: grid; gap: 10px; }
+        .message-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        [hidden] { display: none !important; }
+        @media (max-width: 760px) {
+            .form-grid, .room-card { grid-template-columns: 1fr; }
+            .form-grid button, .room-card button { width: 100%; }
+            .chat-toolbar, .message-actions { align-items: stretch; flex-direction: column; }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <header>
+            <h1>パスワード付きチャットルーム V2</h1>
+            <p class="muted">最大5ルーム、各ルーム5席。有効時間は1〜60分です。</p>
+            <p><a href="/chat">チャットV1へ</a> | <a href="/">トップへ戻る</a></p>
+            <p id="connection-status" role="status" aria-live="polite">サーバーに接続しています...</p>
+        </header>
+
+        <section class="card" aria-labelledby="create-title">
+            <h2 id="create-title">ルームを作成</h2>
+            <form id="create-room-form" class="form-grid" novalidate>
+                <div class="field">
+                    <label for="room-name">ルーム名（1〜50文字）</label>
+                    <input id="room-name" maxlength="100" required />
+                </div>
+                <div class="field">
+                    <label for="room-password">パスワード（1〜128文字）</label>
+                    <input id="room-password" type="password" maxlength="128" autocomplete="new-password" required />
+                </div>
+                <div class="field">
+                    <label for="room-duration">有効時間（1〜60分）</label>
+                    <input id="room-duration" type="number" min="1" max="60" value="30" required />
+                </div>
+                <button id="create-room-button" type="submit">作成</button>
+            </form>
+            <div id="create-error" class="error" role="alert" hidden></div>
+        </section>
+
+        <section class="card" aria-labelledby="rooms-title">
+            <h2 id="rooms-title">利用できるルーム</h2>
+            <div class="field">
+                <label for="username-input">参加時のユーザー名（1〜30文字）</label>
+                <input id="username-input" maxlength="60" autocomplete="nickname" required />
+            </div>
+            <p id="rooms-loading" class="status" role="status">ルーム一覧を読み込んでいます...</p>
+            <p id="rooms-empty" class="status" hidden>利用できるルームはありません。</p>
+            <div id="room-list" class="room-list"></div>
+            <div id="rooms-error" class="error" role="alert" hidden></div>
+        </section>
+
+        <section id="chat-panel" class="card" aria-labelledby="active-room-name" hidden>
+            <div class="chat-toolbar">
+                <div>
+                    <h2 id="active-room-name"></h2>
+                    <p id="active-room-meta" class="muted"></p>
+                </div>
+                <div>
+                    <span id="room-presence" class="muted" aria-live="polite"></span>
+                    <button id="leave-room-button" type="button">退出する</button>
+                </div>
+            </div>
+            <p id="history-empty" class="status" hidden>まだ投稿はありません。</p>
+            <ol id="message-list" aria-live="polite"></ol>
+            <form id="message-form" class="message-form" novalidate>
+                <div class="field">
+                    <label for="message-input">コメント（1〜1,000文字）</label>
+                    <textarea id="message-input" rows="3" maxlength="2000" required></textarea>
+                </div>
+                <div class="message-actions">
+                    <span id="active-username" class="muted"></span>
+                    <button id="send-button" type="submit">送信</button>
+                </div>
+            </form>
+        </section>
+
+        <div id="page-error" class="error" role="alert" hidden></div>
+    </main>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/chat/v2/app.js" defer></script>
+</body>
+
+</html>

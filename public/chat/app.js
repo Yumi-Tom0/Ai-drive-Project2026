@@ -234,6 +234,25 @@
     }
   });
 
+  socket.on("chat:membership-lost", (value) => {
+    joinAttempt += 1;
+    sendAttempt += 1;
+    joining = false;
+    joined = false;
+    joinRequested = false;
+    messagesDuringJoin.clear();
+    joinSection.hidden = false;
+    chatSection.hidden = true;
+    joinButton.disabled = !socket.connected;
+    setSendDisabled(true);
+    connectionStatus.textContent = "チャットから切断されました。再参加してください。";
+    showError(
+      value && typeof value.message === "string"
+        ? value.message
+        : "チャットの参加枠を確認できませんでした。もう一度参加してください。",
+    );
+  });
+
   socket.on("chat:message", (item) => {
     try {
       const message = parseMessage(item);
