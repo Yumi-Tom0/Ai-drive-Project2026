@@ -8,9 +8,13 @@ import {todoRouterV2} from "./src/apps/todo/v2/todoRouterV2";
 import { aiDemoGuard, aiRequestId } from "./src/apps/ai/aiMiddleware";
 import {aiRouter} from "./src/apps/ai/aiRouter";
 import {registerChatSocket} from "./src/apps/chat/chatSocket";
+import {registerChatV2Socket} from "./src/apps/chat/chatV2Socket";
 
 const app = express(); // Expressアプリケーションを作成
-const port: number = 3000; // ローカルで使用するポート番号
+const port = Number(process.env.PORT ?? 3000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORTは1〜65535の整数で指定してください");
+}
 type Product = {id: number; name: string; price: number};
 
 // ------------------------------
@@ -74,6 +78,9 @@ app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
 app.use(express.urlencoded({extended: true})); // フォームから送信されたデータを受け取れるようにする
 app.get("/chat", (_req: Request, res: Response): void => {
   res.sendFile(path.join(process.cwd(), "public", "chat", "index.html"));
+});
+app.get(["/chat-v2", "/chat-v2/"], (_req: Request, res: Response): void => {
+  res.sendFile(path.join(process.cwd(), "public", "chat", "v2", "index.html"));
 });
 app.use(express.static(path.join(process.cwd(), "public"))); // CSSや画像などの静的ファイルを公開する
 app.set("view engine", "ejs"); // テンプレートエンジンにEJSを設定
@@ -145,6 +152,7 @@ app.use('/api/v2/todos', todoRouterV2);
 const httpServer = createServer(app);
 const io = new Server(httpServer);
 registerChatSocket(io);
+registerChatV2Socket(io);
 
 httpServer.listen(port, (): void => {
   console.log(`Server started: http://localhost:${port}`);
